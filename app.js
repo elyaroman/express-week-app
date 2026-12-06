@@ -99,7 +99,7 @@ export default function (express, bodyParser, createReadStream, crypto, http, Mo
 
       res.type('text/plain').send(result);
     } catch (error) {
-      res.status(500).type('text/plain').send('Browser automation failed');
+      res.status(500).type('text/plain').send(error.message);
     } finally {
       if (browser) {
         await browser.close();
