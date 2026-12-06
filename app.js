@@ -1,4 +1,4 @@
-export default function (express, bodyParser, createReadStream, crypto, http, MongoClient) {
+export default function (express, bodyParser, createReadStream, crypto, http, MongoClient, puppeteer) {
   const app = express();
 
   app.use((req, res, next) => {
@@ -48,6 +48,64 @@ export default function (express, bodyParser, createReadStream, crypto, http, Mo
     }
   });
 
+
+
+  app.get('/test/', async (req, res) => {
+    const target = req.query.URL;
+
+    if (!target) {
+      return res.status(400).type('text/plain').send('URL is required');
+    }
+
+    let targetUrl;
+
+    try {
+      targetUrl = new URL(target);
+
+      if (!['http:', 'https:'].includes(targetUrl.protocol)) {
+        return res.status(400).type('text/plain').send('Invalid URL');
+      }
+    } catch {
+      return res.status(400).type('text/plain').send('Invalid URL');
+    }
+
+    let browser;
+
+    try {
+      browser = await puppeteer.launch({
+        headless: true,
+        args: [
+          '--no-sandbox',
+          '--disable-setuid-sandbox',
+          '--disable-dev-shm-usage'
+        ]
+      });
+
+      const page = await browser.newPage();
+
+      await page.goto(targetUrl.href, {
+        waitUntil: 'domcontentloaded',
+        timeout: 30000
+      });
+
+      await page.click('#bt');
+
+      await page.waitForFunction(() => {
+        const input = document.querySelector('#inp');
+        return input && input.value.trim() !== '';
+      }, { timeout: 15000 });
+
+      const result = await page.$eval('#inp', input => input.value);
+
+      res.type('text/plain').send(result);
+    } catch (error) {
+      res.status(500).type('text/plain').send('Browser automation failed');
+    } finally {
+      if (browser) {
+        await browser.close();
+      }
+    }
+  });
 
   app.get('/login/', (req, res) => {
     res.send('elyaroman');
