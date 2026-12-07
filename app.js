@@ -1,4 +1,4 @@
-export default function (express, bodyParser, createReadStream, crypto, http, MongoClient, puppeteer) {
+export default function (express, bodyParser, createReadStream, crypto, http, MongoClient, puppeteer, pug) {
   const app = express();
 
   app.use((req, res, next) => {
@@ -130,6 +130,126 @@ export default function (express, bodyParser, createReadStream, crypto, http, Mo
       .digest('hex');
 
     res.send(hash);
+  });
+
+    // Имитация WordPress
+
+  const wordpressPost = {
+    id: 1,
+    date: "2026-12-07T10:00:00",
+    date_gmt: "2026-12-07T10:00:00",
+    slug: "elyaroman",
+    status: "publish",
+    type: "post",
+    link: "/wordpress/elyaroman/",
+    title: {
+      rendered: "elyaroman"
+    },
+    content: {
+      rendered: "",
+      protected: false
+    },
+    excerpt: {
+      rendered: "",
+      protected: false
+    },
+    author: 1,
+    featured_media: 0,
+    comment_status: "closed",
+    ping_status: "closed",
+    sticky: false,
+    format: "standard",
+    categories: [],
+    tags: []
+  };
+
+  // Главная страница WordPress
+  app.get('/wordpress/', (req, res) => {
+    res.type('html').send(`
+      <!DOCTYPE html>
+      <html lang="ru">
+        <head>
+          <meta charset="UTF-8">
+          <title>elyaroman</title>
+        </head>
+        <body>
+          <h1>elyaroman</h1>
+        </body>
+      </html>
+    `);
+  });
+
+  // Корень WordPress REST API
+  app.get('/wordpress/wp-json/wp/v2/', (req, res) => {
+    res.json({
+      name: "elyaroman",
+      description: "",
+      url: "/wordpress/",
+      namespaces: ["wp/v2"]
+    });
+  });
+
+  // Получение всех записей
+  app.get('/wordpress/wp-json/wp/v2/posts/', (req, res) => {
+    res.json([wordpressPost]);
+  });
+
+  // Получение записи по ID
+  app.get('/wordpress/wp-json/wp/v2/posts/:id/', (req, res) => {
+    if (req.params.id === '1') {
+      return res.json(wordpressPost);
+    }
+
+    res.status(404).json({
+      code: "rest_post_invalid_id",
+      message: "Invalid post ID.",
+      data: {
+        status: 404
+      }
+    });
+  });
+
+    // Рендер Pug-шаблона
+
+  app.post('/render/', async (req, res) => {
+    const addr = req.query.addr;
+    const { random2, random3 } = req.body;
+
+    if (!addr || random2 === undefined || random3 === undefined) {
+      return res.status(400).send('Missing parameters');
+    }
+
+    let templateUrl;
+
+    try {
+      templateUrl = new URL(addr);
+
+      if (!['http:', 'https:'].includes(templateUrl.protocol)) {
+        return res.status(400).send('Invalid template URL');
+      }
+    } catch {
+      return res.status(400).send('Invalid template URL');
+    }
+
+    try {
+      const response = await fetch(templateUrl.href);
+
+      if (!response.ok) {
+        return res.status(502).send('Template loading failed');
+      }
+
+      const template = await response.text();
+
+      const html = pug.render(template, {
+        random2,
+        random3
+      });
+
+      res.type('html').send(html);
+
+    } catch (error) {
+      res.status(500).send(error.message);
+    }
   });
 
   app.route('/req/')
